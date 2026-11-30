@@ -1,6 +1,8 @@
 # Notes
 
-Video: TODO
+Video (2 parts summing up to 7 min):
+https://www.loom.com/share/da260f36d5ea4f21a1f5ec11b4d00c6a
+https://www.loom.com/share/5e6d43d3590f40c3832ad7a373bbfd07
 
 ## What I changed
 
