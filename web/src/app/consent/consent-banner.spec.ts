@@ -35,6 +35,16 @@ describe('consent banner', () => {
     expect(heading).toContain('Our cookie policy has changed');
   });
 
+  it('lists every category, with necessary always on', () => {
+    const banner = bannerFor('no-consent');
+    const names = Array.from(banner.querySelectorAll('.name'), (name) => name.textContent);
+    const necessary = banner.querySelector<HTMLInputElement>('input');
+
+    expect(names).toEqual(['Necessary', 'Preferences', 'Statistics', 'Marketing']);
+    expect(necessary?.checked).toBe(true);
+    expect(necessary?.disabled).toBe(true);
+  });
+
   it('stays hidden while consent is current', () => {
     const banner = render({ showBanner: false, reason: 'none', categories: necessaryOnly });
 

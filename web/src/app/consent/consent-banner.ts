@@ -4,7 +4,12 @@ import { ConsentActions } from './consent.actions';
 import { CONSENT_CATEGORIES, ConsentCategory, ConsentChoices } from './consent.models';
 import { selectBannerReason, selectDecision, selectSaving, selectShowBanner } from './consent.selectors';
 
-const OPTIONAL_CATEGORIES = CONSENT_CATEGORIES.filter((c) => c !== 'necessary');
+const CATEGORY_TEXT: Record<ConsentCategory, { label: string; description: string }> = {
+  necessary: { label: 'Necessary', description: 'Needed for the site to work. Always on.' },
+  preferences: { label: 'Preferences', description: 'Remember settings such as your language.' },
+  statistics: { label: 'Statistics', description: 'Help us understand how the site is used.' },
+  marketing: { label: 'Marketing', description: 'Used to show you relevant ads.' },
+};
 
 @Component({
   selector: 'app-consent-banner',
@@ -19,7 +24,7 @@ export class ConsentBanner {
   private readonly reason = this.store.selectSignal(selectBannerReason);
   private readonly decision = this.store.selectSignal(selectDecision);
 
-  protected readonly categories = OPTIONAL_CATEGORIES;
+  protected readonly categories = CONSENT_CATEGORIES.map((id) => ({ id, ...CATEGORY_TEXT[id] }));
   protected readonly choices = signal<ConsentChoices>(allSetTo(false));
 
   protected readonly heading = computed(() => {

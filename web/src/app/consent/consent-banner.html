@@ -4,25 +4,33 @@
     <p>We use necessary cookies to make this site work. With your permission we'd also like to use others.</p>
 
     <ul>
-      <li><label><input type="checkbox" checked disabled /> necessary</label></li>
-      @for (category of categories; track category) {
+      @for (category of categories; track category.id) {
         <li>
           <label>
             <input
               type="checkbox"
-              [checked]="choices()[category]"
-              (change)="toggle(category, $any($event.target).checked)"
+              [checked]="choices()[category.id]"
+              [disabled]="category.id === 'necessary'"
+              (change)="toggle(category.id, $any($event.target).checked)"
             />
-            {{ category }}
+            <span>
+              <span class="name">{{ category.label }}</span>
+              <span class="description">{{ category.description }}</span>
+            </span>
           </label>
         </li>
       }
     </ul>
 
+    <!-- Reject all and Accept all look the same on purpose, so neither choice is nudged. -->
     <div class="actions">
-      <button type="button" (click)="rejectAll()" [disabled]="saving()">Reject all</button>
+      <button type="button" class="primary" (click)="rejectAll()" [disabled]="saving()">
+        Reject all
+      </button>
       <button type="button" (click)="saveChoices()" [disabled]="saving()">Save choices</button>
-      <button type="button" (click)="acceptAll()" [disabled]="saving()">Accept all</button>
+      <button type="button" class="primary" (click)="acceptAll()" [disabled]="saving()">
+        Accept all
+      </button>
     </div>
   </section>
 }
