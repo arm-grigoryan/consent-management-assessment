@@ -8,6 +8,8 @@ public class ConsentDecisionServiceTests
 {
     private const string Domain = InMemoryDomainConfigs.DomainId;
 
+    private static readonly DateTimeOffset Now = new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+
     private static ConsentRecord Record(string visitorId, string policyVersion = InMemoryDomainConfigs.PolicyVersion, bool marketing = true) => new()
     {
         DomainId = Domain,
@@ -23,8 +25,23 @@ public class ConsentDecisionServiceTests
         },
     };
 
-    private static ConsentDecisionService CreateService(params ConsentRecord[] records) =>
-        new(new InMemoryConsentStore(records), new InMemoryDomainConfigs());
+    private static ConsentRecord RecordedAt(string visitorId, DateTimeOffset? recordedAt) => new()
+    {
+        DomainId = Domain,
+        VisitorId = visitorId,
+        PolicyVersion = InMemoryDomainConfigs.PolicyVersion,
+        RecordedAt = recordedAt,
+        Categories = new()
+        {
+            [ConsentCategory.Necessary] = true,
+            [ConsentCategory.Marketing] = true,
+        },
+    };
+
+    private static ConsentDecisionService CreateService(params ConsentRecord[] records) => CreateService(Now, records);
+
+    private static ConsentDecisionService CreateService(DateTimeOffset now, params ConsentRecord[] records) =>
+        new(new InMemoryConsentStore(records), new InMemoryDomainConfigs(), new FakeClock(now));
 
     [Fact]
     public async Task Unknown_domain_returns_null()
@@ -84,5 +101,66 @@ public class ConsentDecisionServiceTests
         await service.SaveAsync(Domain, "visitor", new Dictionary<ConsentCategory, bool> { [ConsentCategory.Statistics] = true });
 
         Assert.False((await service.DecideAsync(Domain, "visitor"))!.Categories[ConsentCategory.Marketing]);
+    }
+
+    [Fact]
+    public async Task Visitor_is_not_asked_again_before_consent_is_12_months_old()
+    {
+        var recordedAt = Now.AddMonths(-12).AddSeconds(1);
+
+        var decision = (await CreateService(RecordedAt("visitor", recordedAt)).DecideAsync(Domain, "visitor"))!;
+
+        Assert.False(decision.ShowBanner);
+        Assert.Equal(BannerReason.None, decision.Reason);
+    }
+
+    [Fact]
+    public async Task Visitor_is_asked_again_once_consent_is_12_months_old()
+    {
+        var decision = (await CreateService(RecordedAt("visitor", Now.AddMonths(-12))).DecideAsync(Domain, "visitor"))!;
+
+        Assert.True(decision.ShowBanner);
+        Assert.Equal(BannerReason.ConsentExpired, decision.Reason);
+        Assert.False(decision.Categories[ConsentCategory.Marketing]);
+    }
+
+    [Fact]
+    public async Task Consent_age_is_counted_in_calendar_months()
+    {
+        // 2024 is a leap year, so 365 days before 1 March 2024 is 2 March 2023, less than 12 calendar months.
+        var now = new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero);
+
+        var decision = (await CreateService(now, RecordedAt("visitor", now.AddDays(-365))).DecideAsync(Domain, "visitor"))!;
+
+        Assert.False(decision.ShowBanner);
+    }
+
+    [Fact]
+    public async Task Visitor_is_asked_again_when_consent_has_no_timestamp()
+    {
+        var decision = (await CreateService(RecordedAt("visitor", recordedAt: null)).DecideAsync(Domain, "visitor"))!;
+
+        Assert.True(decision.ShowBanner);
+        Assert.Equal(BannerReason.ConsentExpired, decision.Reason);
+    }
+
+    [Fact]
+    public async Task Policy_change_takes_precedence_over_expiry()
+    {
+        var service = CreateService(Now.AddYears(2), Record("visitor", policyVersion: "2024-10"));
+
+        Assert.Equal(BannerReason.PolicyChanged, (await service.DecideAsync(Domain, "visitor"))!.Reason);
+    }
+
+    [Fact]
+    public async Task Saving_again_renews_expired_consent()
+    {
+        var store = new InMemoryConsentStore([RecordedAt("visitor", Now.AddMonths(-18))]);
+        var service = new ConsentDecisionService(store, new InMemoryDomainConfigs(), new FakeClock(Now));
+
+        await service.SaveAsync(Domain, "visitor", new Dictionary<ConsentCategory, bool> { [ConsentCategory.Statistics] = true });
+
+        Assert.Equal(Now, (await store.FindAsync(Domain, "visitor"))!.RecordedAt);
+        Assert.False((await service.DecideAsync(Domain, "visitor"))!.ShowBanner);
     }
 }

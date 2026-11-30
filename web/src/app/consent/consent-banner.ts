@@ -22,9 +22,16 @@ export class ConsentBanner {
   protected readonly categories = OPTIONAL_CATEGORIES;
   protected readonly choices = signal<ConsentChoices>(allSetTo(false));
 
-  protected readonly heading = computed(() =>
-    this.reason() === 'policy-changed' ? 'Our cookie policy has changed' : 'We use cookies',
-  );
+  protected readonly heading = computed(() => {
+    switch (this.reason()) {
+      case 'policy-changed':
+        return 'Our cookie policy has changed';
+      case 'consent-expired':
+        return 'Your cookie choices have expired';
+      default:
+        return 'We use cookies';
+    }
+  });
 
   constructor() {
     // Start the toggles from whatever the visitor chose last time.

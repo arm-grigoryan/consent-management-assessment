@@ -13,6 +13,7 @@ public enum BannerReason
     None,
     NoConsent,
     PolicyChanged,
+    ConsentExpired,
 }
 
 public sealed class ConsentRecord
