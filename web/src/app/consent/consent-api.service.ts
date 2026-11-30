@@ -14,7 +14,7 @@ export class ConsentApiService {
     return this.http.get<ConsentDecision>(this.url());
   }
 
-  save(categories: Partial<ConsentChoices>): Observable<void> {
+  save(categories: ConsentChoices): Observable<void> {
     return this.http.put<void>(this.url(), { categories });
   }
 
